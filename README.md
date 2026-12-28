@@ -1,6 +1,6 @@
 # Feature Scout
 
-Study Android competitor apps overnight and hand the team one illustrated feature report per app. Each report describes the observed steps, controls, choices, feedback, access and unfinished areas. A combined Markdown checklist and CSV show which apps share each feature and link back to a concrete example.
+Study Android competitor apps and hand the team one illustrated feature report per app. Each report describes the observed steps, controls, choices, feedback, access and unfinished areas. A combined Markdown checklist and CSV show which apps share each feature and link back to a concrete example.
 
 The default pass gives each app **20 minutes and 80 navigation actions**. It covers onboarding, the top-level sections, one example per activity mechanic, parent settings and visible plans. A focused deep pass adds evidence to the existing file.
 
@@ -33,7 +33,7 @@ python3 "$F/scout.py" find deskclock
 
 In Claude Code or agy, ask `/feature-scout Study Clock on my dedicated emulator-5556, output research, slug clock.` In Codex use `$feature-scout` or ask in ordinary language. Give the observed package ID when available. For a later pass, ask to study only the alarm settings with the same slug and output folder. The device guide includes the direct CLI commands.
 
-## Overnight on three computers
+## A list on three computers
 
 Prepare one ordered CSV, JSON array or one-app-per-line text list. Use real package IDs from the Play listings. This CSV uses built-in apps as examples. The installed Clock package varies by system image.
 
@@ -77,7 +77,7 @@ Ask the skill to merge the reports in combined. It groups equivalent behaviours,
 
 The host controller talks only to validated Android emulators. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never enters credentials, buys access or downloads APKs from websites.
 
-Permission policies and shutdown behaviour differ by CLI. Check those before leaving a machine overnight. [Batch settings and recovery](skills/feature-scout/references/batch.md)
+Permission policies and shutdown behaviour differ by CLI. Check those before leaving a machine to run on its own. [Batch settings and recovery](skills/feature-scout/references/batch.md)
 
 ## Catching missed features
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Removed time-of-day wording. The skill runs one app or a list of apps at any time.
+
 ## 1.1.1 · 2026-12-28
 
 Fixes from the first unattended runs on a real store app.

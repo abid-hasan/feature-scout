@@ -1,4 +1,4 @@
-# Overnight operation
+# Running a list of apps
 
 Use macOS or Linux, Python 3.9+, Android SDK and a locally authenticated CLI. Use dedicated emulator profiles with fictional data. Supply one serial per running research emulator. Inspect the plan before starting the queue.
 
