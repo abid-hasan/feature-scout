@@ -21,6 +21,8 @@ The installer targets ~/.agents/skills for Codex, ~/.claude/skills for Claude Co
 
 The skill lists the connected phones and emulators and asks which one to use. You can also name it in your request. For a phone, read [Using a phone](skills/feature-scout/references/device.md#using-a-phone) first.
 
+If an app needs an account, the skill signs in by itself with the first Google account on that device. It never types a password. Add `--no-sign-in` to stay signed out. [Details](skills/feature-scout/references/device.md#apps-that-need-an-account)
+
 For an emulator, create a dedicated Google Play AVD in Android Studio. Use fictional profile data. Sign in to Play manually if using the store, keep the store language English and save the AVD. An already installed package or a supplied APK also works without Play. Use a separate emulator for every simultaneous lane.
 
 ```sh
@@ -77,7 +79,7 @@ Ask the skill to merge the reports in combined. It groups equivalent behaviours,
 
 ## Runtime boundaries
 
-The host controller talks only to the chosen device: a validated Android emulator, or a phone approved with --allow-phone. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never enters credentials, buys access or downloads APKs from websites.
+The host controller talks only to the chosen device: a validated Android emulator, or a phone approved with --allow-phone. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never types credentials, buys access or downloads APKs from websites.
 
 Permission policies and shutdown behaviour differ by CLI. Check those before leaving a machine to run on its own. [Batch settings and recovery](skills/feature-scout/references/batch.md)
 

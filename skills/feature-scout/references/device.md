@@ -25,7 +25,7 @@ During an active pass, `open` relaunches the same package. `reset` clears data f
 
 ## Using a phone
 
-A phone can run apps that refuse to install on an emulator. It also holds somebody's accounts, messages and payment method. Use it only when the operator chose it. A spare phone with its own Google account is safest.
+A phone can run apps that refuse to install on an emulator. It also holds somebody's accounts, messages and payment method. Use it only when the operator chose it. A spare phone with its own Google account is safest, because apps that need an account are signed in with the first Google account on the phone.
 
 Ask the operator to do these steps. The tool checks the last one, and never changes a phone setting itself.
 
@@ -41,6 +41,12 @@ python3 "$F/scout.py" --device SERIAL --allow-phone start --name Clock --package
 The session remembers the approval, so later commands on the same slug do not need the flag. Standalone doctor, find and install do.
 
 An app that was already on the phone may show personal data. `start` stops and says so. Ask the operator, then use `start --deep AREA --use-installed` on the same slug if they agree. Uninstall and `reset` work only on an app this tool installed. Nobody should use the phone during the run.
+
+## Apps that need an account
+
+`signin` presses a sign-in, sign-up or Google button in the app, picks the first account in the Google chooser and accepts the basic name, email and picture step. It works the same on an emulator and a phone. It never types a password, and stops when Google asks for one, for verification, or for access to things like Drive or contacts. Facebook, Apple, email forms and sign-in inside a browser page are not supported. The Google screens need to be in English.
+
+This creates an account in the studied app. Uninstalling the app does not delete it. The operator can remove the link in their Google Account under third-party connections. Use `start --no-sign-in`, or the same flag in batch, to stay signed out.
 
 To extend a report, keep the same output and slug and run `start --deep 'parent dashboard' --minutes 15 --steps 45`. The journal keeps old notes and screenshots. The original APK directory is reused. Pass --apk-dir if the files moved. Status, validate and merge work without a device connection. After a crash, use batch resume or close a manual session with `finish --partial --reason 'interrupted'`. A hard-stop partial includes unvisited checklist areas.
 

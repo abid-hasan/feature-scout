@@ -6,6 +6,7 @@
 - Connected phones can be used as well as emulators, after the operator chooses one and `--allow-phone` is given.
 - The skill asks which device to use at the start. `devices` lists phones and emulators with their model, and batch shows a numbered list when `--devices` is missing.
 - Phone safeguards: it must be unlocked and stay awake. Apps already on it are not studied without approval, and never reset or uninstalled.
+- Apps that need an account are signed in with the first Google account on the device through the new `signin` command. No password is ever typed. `--no-sign-in` turns it off. Email addresses are masked in the tool output, and a screen showing one cannot be saved as a screenshot.
 - The free Install button is also recognised on Play pages that offer to install on more devices.
 
 ## 1.1.1 · 2026-12-28

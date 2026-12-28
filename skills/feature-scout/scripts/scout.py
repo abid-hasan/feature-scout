@@ -26,6 +26,8 @@ DANGER = re.compile(r"\b(buy|purchase|subscribe|trial|checkout|pay now|confirm p
                     r"send|share|post|publish|invite|captcha|restore purchases|email us|order now|"
                     r"sponsored|watch (?:an? )?ad|install now|continue with (?:google|facebook|apple)|"
                     r"delete|erase|factory reset|uninstall)\b|কিনুন|সাইন ইন|পেমেন্ট|পাঠান", re.I)
+LOGIN = re.compile(r"\b(sign[ -]?(?:in|up)|log[ -]?in|register|create (?:an? |your )?account|google|get started)\b|সাইন ইন", re.I)
+MONEY = re.compile(r"\b(buy|purchase|subscribe|trial|checkout|pay|payment|redeem|order|facebook|apple)\b|কিনুন|পেমেন্ট", re.I)
 SENSITIVE = re.compile(r"\b(password|credit card|card number|billing address|captcha|"
                        r"verify you are human|verification code|payment method|forgot password|"
                        r"enter your (?:email|phone number)|add a payment method|"
@@ -33,10 +35,10 @@ SENSITIVE = re.compile(r"\b(password|credit card|card number|billing address|cap
 PROTECTED_ACTIVITY = re.compile(r"ResolverActivity|ChooserActivity|GrantCredentialsPermission|"
                                 r"ConfirmDeviceCredential|PaymentActivity|BillingActivity|AccountPicker", re.I)
 LAUNCHERS = {"com.android.launcher3", "com.google.android.apps.nexuslauncher"}
-ACTIONS = {"open", "screen", "screenshot", "tap", "swipe", "drag", "trace", "hold", "back", "type",
+ACTIONS = {"open", "screen", "screenshot", "tap", "signin", "swipe", "drag", "trace", "hold", "back", "type",
            "expected","coverage","target","page","excuse","opened","restart","mark","clip",
            "wait", "log", "status", "finish", "permission"}
-MUTATIONS = {"tap", "swipe", "drag", "trace", "hold", "back", "type", "permission", "open","restart","clip"}
+MUTATIONS = {"tap", "signin", "swipe", "drag", "trace", "hold", "back", "type", "permission", "open","restart","clip"}
 
 
 def base_parser():
@@ -66,14 +68,17 @@ def base_parser():
             b.add_argument("--deep", metavar="AREA")
             b.add_argument("--use-installed", action="store_true",
                            help="study a copy already on the phone, with the operator's own data in it")
+            b.add_argument("--no-sign-in", action="store_true", help="stay signed out of the studied app")
             b.add_argument("--site",help="official public HTTPS product page")
             b.add_argument("--agent",choices=["claude","codex","agy"],default="codex")
             b.add_argument("--model")
-    b = subs.add_parser("tap")
-    g = b.add_mutually_exclusive_group(required=True)
-    g.add_argument("--number", type=int)
-    g.add_argument("--text")
-    g.add_argument("--at", nargs=2)
+    for cmd in ("tap", "signin"):
+        b = subs.add_parser(cmd, help="press a sign-in button and use the device's first Google account"
+                            if cmd == "signin" else None)
+        g = b.add_mutually_exclusive_group(required=cmd == "tap")
+        g.add_argument("--number", type=int)
+        g.add_argument("--text")
+        g.add_argument("--at", nargs=2)
     for cmd, count in (("swipe", 4), ("drag", 4), ("hold", 2), ("trace", "+")):
         b = subs.add_parser(cmd)
         b.add_argument("coords", nargs=count, help="x y pairs in full pixels or percentages")
@@ -239,6 +244,8 @@ def observe(dev, s, out, args):
     if rp.remaining(s)<=.15*s["seconds"] or s["steps"]>=.85*s["limit"]:
         title+=" · SECOND PASS: revisit partials, saved data and restart"
     if args.cmd == "screenshot":
+        if any("<email>" in n["label"] for n in nodes):
+            raise Error("This screen shows an email address. Describe it from screen, or scroll it away first.")
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,75}", args.name):
             raise Error("Use a short lowercase screenshot label.")
         filename = args.name + ".png"
@@ -263,6 +270,11 @@ def observe(dev, s, out, args):
 
 def interact(dev, s, args, before_input=None):
     cmd, pkg = args.cmd, s["package"]
+    login = cmd == "signin"
+    def blocked(label):
+        if login and LOGIN.search(label) and not MONEY.search(label) and not ad.PRICE.search(label):
+            return False
+        return bool(DANGER.search(label) or ad.PRICE.search(label) or (login and MONEY.search(label)))
     if cmd == "back":
         front, act = dev.focus()
         home = LAUNCHERS | dev.launchers()
@@ -303,7 +315,7 @@ def interact(dev, s, args, before_input=None):
     # Kids apps animate all the time. A changed page is fine as long as the target itself stayed put.
     moved = tree_key(nodes) != old["key"]
     labels = " ".join(n["label"] for n in nodes)
-    if SENSITIVE.search(labels) or any("password" in n["flags"] for n in nodes):
+    if not login and SENSITIVE.search(labels) or not login and any("password" in n["flags"] for n in nodes):
         raise Error("Protected screen. Record and go back.")
     # A trial or subscribe button is common on a home screen. Only that button is off limits (see
     # below); store payment sheets belong to another package and are stopped by focus_ok.
@@ -319,7 +331,7 @@ def interact(dev, s, args, before_input=None):
             raise Error("Only demo profile values or a numeric math-gate answer are allowed.")
         points = []
         command = ["input", "text", value]
-    elif cmd == "tap":
+    elif cmd in ("tap", "signin"):
         if args.at:
             points = [point(args.at, frame)]
         elif args.number is not None:
@@ -364,16 +376,20 @@ def interact(dev, s, args, before_input=None):
             if page["id"]!=s.get("page") or target["id"] not in s.get("visible_targets",[]):
                 continue
             left,top,right,bottom=target["box"]
-            if left<=x<right and top<=y<bottom and (DANGER.search(target["name"]) or ad.PRICE.search(target["name"])
-                    or (target["status"]=="excused" and target["reason"].startswith(("purchase","login","external link","destructive")))):
+            if left<=x<right and top<=y<bottom and (blocked(target["name"])
+                    or (target["status"]=="excused" and target["reason"].startswith(
+                        ("purchase","external link","destructive") if login else ("purchase","login","external link","destructive")))):
                 raise Error("Protected registered target. Record and go back.")
         under = [n for n in nodes if n["box"][0] <= x < n["box"][2] and n["box"][1] <= y < n["box"][3]]
         for n in under:
             left, top, right, bottom = n["box"]
             # A page-sized container repeats the text of everything inside it.
             container = (right-left)*(bottom-top) > .5*frame.w*frame.h and len(under) > 1
-            if not container and (DANGER.search(n["label"]) or ad.PRICE.search(n["label"])):
+            if not container and blocked(n["label"]):
                 raise Error("Protected action. Choose another control or go back.")
+        names = [n["label"] for n in under if n["label"] and (n["box"][2]-n["box"][0])*(n["box"][3]-n["box"][1]) < .5*frame.w*frame.h]
+        if login and names and not any(LOGIN.search(v) for v in names):
+            raise Error("signin is only for a sign-in, sign-up or Google button. Use tap for this control.")
     if focus_ok(dev, pkg) != act:
         raise Error("Focus changed before input.")
     if before_input:
@@ -394,13 +410,32 @@ def interact(dev, s, args, before_input=None):
             raise
     else:
         dev.shell(*command)
-    if cmd in ("tap","hold","drag","trace"):
+    if cmd in ("tap","signin","hold","drag","trace"):
         coverage.attempt(s,points[0])
     else:
         s.pop("pending_target",None)
     s.pop("last", None)
     pending=s.get("pending_target")
     return cmd+" sent"+(f" · inspect outcome of {pending['id']}" if pending else "")
+
+
+def sign_in(dev, s, a):
+    if not s.get("sign_in", True):
+        raise Error("Sign-in is turned off for this run. Record the screen and go back.")
+    if a.number is not None or a.text or a.at:
+        interact(dev, s, a)
+    elif dev.focus()[0] not in ad.GOOGLE_SHEETS:
+        raise Error("Give the sign-in button with --number, --text or --at.")
+    s.pop("last", None)
+    message = ad.google_sign_in(dev, s["package"])
+    if message:
+        return message
+    if not s.get("signed_in"):
+        s["signed_in"] = True
+        s["notes"].setdefault("Onboarding", []).append(
+            "Observed: Signed in with the first Google account on the device. "
+            "The account this created in the app can remain after the app is uninstalled.")
+    return "Signed in with the device's first Google account. Read screen. Never record its name or address."
 
 
 def log(s, out, a):
@@ -688,6 +723,8 @@ def execute(a):
                 return dev.shell("pm", "clear", ad.package_id(s["package"]))
             if cmd in ("screen", "screenshot"):
                 return observe(dev, s, out, a)
+            if cmd == "signin":
+                return sign_in(dev, s, a)
             if cmd == "wait":
                 until = time.monotonic() + min(30, max(0, a.seconds), rp.remaining(s))
                 last = None
@@ -792,6 +829,7 @@ def start(a, out, slug, path):
             raise Error("Supply an app name or package.")
         s = rp.new(slug, a.name or a.package, a.package, ad.serial_id(a.device), a.minutes, a.steps)
     s.update(agent=a.agent,model_id=a.model,site=a.site or s.get("site"))
+    s["sign_in"] = not a.no_sign_in
     s["use_installed"] = a.use_installed or bool(s.get("use_installed"))
     if ad.is_phone(s["device"]):
         if s.get("phone_ok") == s["device"]:

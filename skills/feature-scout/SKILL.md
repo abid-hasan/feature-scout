@@ -13,9 +13,9 @@ Do this before any other device command, for one app and for a batch.
 
 1. Run `scout.py devices` and `scout.py avds`. They only read a list on the computer and send nothing to a device.
 2. If the operator already named the device in this request, use it. Otherwise ask which one to use and wait. Show every connected phone, running emulator and AVD that could be started, with its model or name. Ask even when there is only one. Do not recommend or preselect one.
-3. For a phone, read [Using a phone](references/device.md#using-a-phone) and tell the operator what it needs before starting. Pass `--allow-phone` only after they chose that phone.
+3. For a phone, read [Using a phone](references/device.md#using-a-phone) and tell the operator what it needs before starting. When you ask which device, also say that apps needing an account will be signed in with the first Google account on it. Pass `--allow-phone` only after they chose that phone.
 
-An unattended batch job already has its device and never asks.
+After the device is chosen, finish the whole job without asking the operator anything else: install, sign in, explore, report and uninstall. If something blocks you, record it and move on.
 
 ## Pick the workflow
 
@@ -23,4 +23,4 @@ An unattended batch job already has its device and never asks.
 - **A list of apps, on one or more computers.** Use [the batch runner](references/batch.md). It can run at any time. When talking to the operator, describe the work as going through the list of apps one by one. Use --verify for a fresh screenshot check within the app budget.
 - **One build list.** Follow [the merge procedure](references/merge.md). Validate the source reports, group equivalent behaviours, choose an example, and account for every source feature ID. Use recall for a later human inventory.
 
-Keep notes in the team's language. Use screenshots as internal research evidence and describe behaviour in your own words. Never purchase, start trials, sign in, send anything, solve captchas or get around a gate. A visible maths question may be answered normally.
+Keep notes in the team's language. Use screenshots as internal research evidence and describe behaviour in your own words. Sign in only with the `signin` command, which uses the first Google account on the device. Never type an email or password, purchase, start trials, send anything, solve captchas or get around a gate. A visible maths question or a printed "swipe left" style instruction may be followed normally.
