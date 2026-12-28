@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Removed time-of-day wording. The skill runs one app or a list of apps at any time.
+- Connected phones can be used as well as emulators, after the operator chooses one and `--allow-phone` is given.
+- The skill asks which device to use at the start. `devices` lists phones and emulators with their model, and batch shows a numbered list when `--devices` is missing.
+- Phone safeguards: it must be unlocked and stay awake. Apps already on it are not studied without approval, and never reset or uninstalled.
+- The free Install button is also recognised on Play pages that offer to install on more devices.
 
 ## 1.1.1 · 2026-12-28
 

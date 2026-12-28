@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded competitor research on a dedicated Android emulator."""
+"""Bounded competitor research on a dedicated Android emulator or an approved phone."""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +26,8 @@ DANGER = re.compile(r"\b(buy|purchase|subscribe|trial|checkout|pay now|confirm p
                     r"send|share|post|publish|invite|captcha|restore purchases|email us|order now|"
                     r"sponsored|watch (?:an? )?ad|install now|continue with (?:google|facebook|apple)|"
                     r"delete|erase|factory reset|uninstall)\b|কিনুন|সাইন ইন|পেমেন্ট|পাঠান", re.I)
+LOGIN = re.compile(r"\b(sign[ -]?(?:in|up)|log[ -]?in|register|create (?:an? |your )?account|google|get started)\b|সাইন ইন", re.I)
+MONEY = re.compile(r"\b(buy|purchase|subscribe|trial|checkout|pay|payment|redeem|order|facebook|apple)\b|কিনুন|পেমেন্ট", re.I)
 SENSITIVE = re.compile(r"\b(password|credit card|card number|billing address|captcha|"
                        r"verify you are human|verification code|payment method|forgot password|"
                        r"enter your (?:email|phone number)|add a payment method|"
@@ -33,16 +35,17 @@ SENSITIVE = re.compile(r"\b(password|credit card|card number|billing address|cap
 PROTECTED_ACTIVITY = re.compile(r"ResolverActivity|ChooserActivity|GrantCredentialsPermission|"
                                 r"ConfirmDeviceCredential|PaymentActivity|BillingActivity|AccountPicker", re.I)
 LAUNCHERS = {"com.android.launcher3", "com.google.android.apps.nexuslauncher"}
-ACTIONS = {"open", "screen", "screenshot", "tap", "swipe", "drag", "trace", "hold", "back", "type",
+ACTIONS = {"open", "screen", "screenshot", "tap", "signin", "swipe", "drag", "trace", "hold", "back", "type",
            "expected","coverage","target","page","excuse","opened","restart","mark","clip",
            "wait", "log", "status", "finish", "permission"}
-MUTATIONS = {"tap", "swipe", "drag", "trace", "hold", "back", "type", "permission", "open","restart","clip"}
+MUTATIONS = {"tap", "signin", "swipe", "drag", "trace", "hold", "back", "type", "permission", "open","restart","clip"}
 
 
 def base_parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, default=os.environ.get("SCOUT_OUT"))
     p.add_argument("--device", default=os.getenv("SCOUT_DEVICE"))
+    p.add_argument("--allow-phone", action="store_true", help="the operator chose this connected phone")
     p.add_argument("--slug", default=os.getenv("SCOUT_SLUG"))
     subs = p.add_subparsers(dest="cmd", required=True)
     for cmd in ("devices", "avds", "doctor", "shutdown", "screen", "back", "status", "open", "reset", "uninstall"):
@@ -63,14 +66,19 @@ def base_parser():
             b.add_argument("--minutes", type=float, default=20)
             b.add_argument("--steps", type=int, default=80)
             b.add_argument("--deep", metavar="AREA")
+            b.add_argument("--use-installed", action="store_true",
+                           help="study a copy already on the phone, with the operator's own data in it")
+            b.add_argument("--no-sign-in", action="store_true", help="stay signed out of the studied app")
             b.add_argument("--site",help="official public HTTPS product page")
             b.add_argument("--agent",choices=["claude","codex","agy"],default="codex")
             b.add_argument("--model")
-    b = subs.add_parser("tap")
-    g = b.add_mutually_exclusive_group(required=True)
-    g.add_argument("--number", type=int)
-    g.add_argument("--text")
-    g.add_argument("--at", nargs=2)
+    for cmd in ("tap", "signin"):
+        b = subs.add_parser(cmd, help="press a sign-in button and use the device's first Google account"
+                            if cmd == "signin" else None)
+        g = b.add_mutually_exclusive_group(required=cmd == "tap")
+        g.add_argument("--number", type=int)
+        g.add_argument("--text")
+        g.add_argument("--at", nargs=2)
     for cmd, count in (("swipe", 4), ("drag", 4), ("hold", 2), ("trace", "+")):
         b = subs.add_parser(cmd)
         b.add_argument("coords", nargs=count, help="x y pairs in full pixels or percentages")
@@ -236,6 +244,8 @@ def observe(dev, s, out, args):
     if rp.remaining(s)<=.15*s["seconds"] or s["steps"]>=.85*s["limit"]:
         title+=" · SECOND PASS: revisit partials, saved data and restart"
     if args.cmd == "screenshot":
+        if any("<email>" in n["label"] for n in nodes):
+            raise Error("This screen shows an email address. Describe it from screen, or scroll it away first.")
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,75}", args.name):
             raise Error("Use a short lowercase screenshot label.")
         filename = args.name + ".png"
@@ -260,16 +270,22 @@ def observe(dev, s, out, args):
 
 def interact(dev, s, args, before_input=None):
     cmd, pkg = args.cmd, s["package"]
+    login = cmd == "signin"
+    def blocked(label):
+        if login and LOGIN.search(label) and not MONEY.search(label) and not ad.PRICE.search(label):
+            return False
+        return bool(DANGER.search(label) or ad.PRICE.search(label) or (login and MONEY.search(label)))
     if cmd == "back":
         front, act = dev.focus()
-        if front in {"unknown", *LAUNCHERS}:
+        home = LAUNCHERS | dev.launchers()
+        if front in {"unknown", *home}:
             raise Error("No app or external sheet to return from. Use open.")
         dev.shell("input", "keyevent", "4")
         s.pop("pending_target",None)
         s.pop("last", None)
         time.sleep(.8)
         front = dev.focus()[0]
-        if front != pkg and front in {ad.STORE, *LAUNCHERS}:
+        if front != pkg and front in {ad.STORE, *home}:
             dev.launch(pkg)
             return "Back left the app, so it was reopened. This was its root screen. Read screen."
         return "Back"
@@ -299,7 +315,7 @@ def interact(dev, s, args, before_input=None):
     # Kids apps animate all the time. A changed page is fine as long as the target itself stayed put.
     moved = tree_key(nodes) != old["key"]
     labels = " ".join(n["label"] for n in nodes)
-    if SENSITIVE.search(labels) or any("password" in n["flags"] for n in nodes):
+    if not login and SENSITIVE.search(labels) or not login and any("password" in n["flags"] for n in nodes):
         raise Error("Protected screen. Record and go back.")
     # A trial or subscribe button is common on a home screen. Only that button is off limits (see
     # below); store payment sheets belong to another package and are stopped by focus_ok.
@@ -315,7 +331,7 @@ def interact(dev, s, args, before_input=None):
             raise Error("Only demo profile values or a numeric math-gate answer are allowed.")
         points = []
         command = ["input", "text", value]
-    elif cmd == "tap":
+    elif cmd in ("tap", "signin"):
         if args.at:
             points = [point(args.at, frame)]
         elif args.number is not None:
@@ -360,16 +376,20 @@ def interact(dev, s, args, before_input=None):
             if page["id"]!=s.get("page") or target["id"] not in s.get("visible_targets",[]):
                 continue
             left,top,right,bottom=target["box"]
-            if left<=x<right and top<=y<bottom and (DANGER.search(target["name"]) or ad.PRICE.search(target["name"])
-                    or (target["status"]=="excused" and target["reason"].startswith(("purchase","login","external link","destructive")))):
+            if left<=x<right and top<=y<bottom and (blocked(target["name"])
+                    or (target["status"]=="excused" and target["reason"].startswith(
+                        ("purchase","external link","destructive") if login else ("purchase","login","external link","destructive")))):
                 raise Error("Protected registered target. Record and go back.")
         under = [n for n in nodes if n["box"][0] <= x < n["box"][2] and n["box"][1] <= y < n["box"][3]]
         for n in under:
             left, top, right, bottom = n["box"]
             # A page-sized container repeats the text of everything inside it.
             container = (right-left)*(bottom-top) > .5*frame.w*frame.h and len(under) > 1
-            if not container and (DANGER.search(n["label"]) or ad.PRICE.search(n["label"])):
+            if not container and blocked(n["label"]):
                 raise Error("Protected action. Choose another control or go back.")
+        names = [n["label"] for n in under if n["label"] and (n["box"][2]-n["box"][0])*(n["box"][3]-n["box"][1]) < .5*frame.w*frame.h]
+        if login and names and not any(LOGIN.search(v) for v in names):
+            raise Error("signin is only for a sign-in, sign-up or Google button. Use tap for this control.")
     if focus_ok(dev, pkg) != act:
         raise Error("Focus changed before input.")
     if before_input:
@@ -390,13 +410,32 @@ def interact(dev, s, args, before_input=None):
             raise
     else:
         dev.shell(*command)
-    if cmd in ("tap","hold","drag","trace"):
+    if cmd in ("tap","signin","hold","drag","trace"):
         coverage.attempt(s,points[0])
     else:
         s.pop("pending_target",None)
     s.pop("last", None)
     pending=s.get("pending_target")
     return cmd+" sent"+(f" · inspect outcome of {pending['id']}" if pending else "")
+
+
+def sign_in(dev, s, a):
+    if not s.get("sign_in", True):
+        raise Error("Sign-in is turned off for this run. Record the screen and go back.")
+    if a.number is not None or a.text or a.at:
+        interact(dev, s, a)
+    elif dev.focus()[0] not in ad.GOOGLE_SHEETS:
+        raise Error("Give the sign-in button with --number, --text or --at.")
+    s.pop("last", None)
+    message = ad.google_sign_in(dev, s["package"])
+    if message:
+        return message
+    if not s.get("signed_in"):
+        s["signed_in"] = True
+        s["notes"].setdefault("Onboarding", []).append(
+            "Observed: Signed in with the first Google account on the device. "
+            "The account this created in the app can remain after the app is uninstalled.")
+    return "Signed in with the device's first Google account. Read screen. Never record its name or address."
 
 
 def log(s, out, a):
@@ -425,9 +464,11 @@ def log(s, out, a):
 def doctor(dev=None):
     lines = [f"adb: {ad.sdk('adb')}", f"AVDs: {', '.join(ad.avds()) or 'none'}"]
     if not dev:
-        lines += ["Ready emulator serials: " + (", ".join(ad.devices()) or "none"),
-                  "Run --device SERIAL doctor on your dedicated emulator to check Play sign-in."]
-    elif not dev.has(ad.STORE):
+        lines += ["Connected devices:", ad.device_list(),
+                  "Run --device SERIAL doctor on the chosen device to check Play sign-in."]
+        return "\n".join(lines)
+    dev.ready()
+    if not dev.has(ad.STORE):
         lines.append("No Play Store. Create a Google Play AVD or use --apk-dir.")
     else:
         dev.launch(ad.STORE)
@@ -455,7 +496,7 @@ def doctor(dev=None):
 def verify_boot(dev, s):
     current = dev.boot_id()
     if s.get("boot_id") and current != s["boot_id"]:
-        raise Error("This serial now belongs to another boot. Check the assigned research emulator.")
+        raise Error("This serial now belongs to another boot. Check the assigned research device.")
     return current
 
 
@@ -465,10 +506,12 @@ def execute(a):
     out = (a.out or default_out).resolve()
     if a.device:
         ad.serial_id(a.device)
+        if a.allow_phone and ad.is_phone(a.device):
+            ad.allow_phone(a.device)
     if cmd == "avds":
         return "\n".join(ad.avds()) or "No AVDs."
     if cmd == "devices":
-        return "\n".join(ad.devices()) or "No online emulators."
+        return ad.device_list()
     if cmd == "boot":
         return ad.boot(a.avd, a.port, out / ".scout/boots", a.headless)
     if cmd == "doctor":
@@ -500,6 +543,8 @@ def execute(a):
         return evidence.recall(a.report,a.human,out)
     if cmd == "shutdown":
         dev = ad.Device(a.device)
+        if dev.phone:
+            raise Error("Shutdown is only for an emulator started by scout.")
         owner = out / ".scout/boots" / (dev.serial + ".owner")
         if not owner.exists() or owner.read_text() != dev.shell("cat", "/proc/sys/kernel/random/boot_id"):
             raise Error("This boot was not started by scout in this output directory.")
@@ -529,7 +574,9 @@ def execute(a):
             return start(a, out, slug, path)
         s = rp.load(out, slug)
         if a.device and a.device != s["device"]:
-            raise Error("Session belongs to another emulator.")
+            raise Error("Session belongs to another device.")
+        if s.get("phone_ok") == s["device"]:
+            ad.allow_phone(s["device"])
         if cmd=="coverage":
             return page_lines(coverage.markdown(s),a)
         if cmd=="expected" and not a.id:
@@ -569,7 +616,7 @@ def execute(a):
                     if "Success" not in dev.adb("uninstall", ad.package_id(target)):
                         raise Error("Uninstall did not succeed.")
                 elif s.get("pending_install"):
-                    raise Error("Install may still be pending. Check this emulator and rerun cleanup.")
+                    raise Error("Install may still be pending. Check this device and rerun cleanup.")
                 s["owned"] = False
                 s["removable"] = False
                 s.pop("pending_install", None)
@@ -670,10 +717,14 @@ def execute(a):
             if cmd == "reset":
                 if not dev.third_party(s["package"]):
                     raise Error("Reset only applies to the selected third-party package.")
+                if dev.phone and not s["owned"]:
+                    raise Error("On a phone, reset only applies to an app installed by this session.")
                 s.pop("last", None)
                 return dev.shell("pm", "clear", ad.package_id(s["package"]))
             if cmd in ("screen", "screenshot"):
                 return observe(dev, s, out, a)
+            if cmd == "signin":
+                return sign_in(dev, s, a)
             if cmd == "wait":
                 until = time.monotonic() + min(30, max(0, a.seconds), rp.remaining(s))
                 last = None
@@ -733,10 +784,15 @@ def provision(dev, s, out, apk_dir):
     except ad.Skip:
         prepare(dev,s,out,installed=False)
         raise
-    s.update(package=pkg, owned=s["owned"] or installed or s.get("pending_install") == pkg)
+    ours = s["owned"] or installed or s.get("pending_install") == pkg
+    if dev.phone and not ours and not s.get("use_installed"):
+        raise ad.Skip("Already on this phone, so it may show personal data. Ask the operator, then use "
+                      "start --deep AREA --use-installed, or use an emulator.")
+    s.update(package=pkg, owned=ours)
     s.pop("pending_install", None)
     rp.save(out, s)
-    s["removable"] = dev.third_party(pkg)
+    # An app that was already on somebody's phone is never removed.
+    s["removable"] = not dev.phone and dev.third_party(pkg)
     s["version"] = dev.package_info(pkg)
     s["model"] = dev.shell("getprop", "ro.product.model")
     s["api"] = dev.shell("getprop", "ro.build.version.sdk")
@@ -753,7 +809,7 @@ def start(a, out, slug, path):
         change_device = a.device and a.device != s["device"]
         if change_device:
             if s["owned"] or s.get("pending_install"):
-                raise Error("Clean up the previous install before changing emulator.")
+                raise Error("Clean up the previous install before changing device.")
             ad.serial_id(a.device)
         if a.package and s["package"] and a.package != s["package"]:
             raise Error("Package differs from the previous report.")
@@ -764,6 +820,8 @@ def start(a, out, slug, path):
             s.pop("boot_id", None)
         if change_device:
             s["device"] = a.device
+            s["removable"] = False
+            s["use_installed"] = False
     else:
         if a.deep:
             raise Error("Deep pass needs an existing session journal.")
@@ -771,6 +829,13 @@ def start(a, out, slug, path):
             raise Error("Supply an app name or package.")
         s = rp.new(slug, a.name or a.package, a.package, ad.serial_id(a.device), a.minutes, a.steps)
     s.update(agent=a.agent,model_id=a.model,site=a.site or s.get("site"))
+    s["sign_in"] = not a.no_sign_in
+    s["use_installed"] = a.use_installed or bool(s.get("use_installed"))
+    if ad.is_phone(s["device"]):
+        if s.get("phone_ok") == s["device"]:
+            ad.allow_phone(s["device"])
+        ad.Device(s["device"]).ready()
+        s["phone_ok"] = s["device"]
     rp.save(out, s)
     try:
         dev = ad.Device(s["device"], s["started"] + s["seconds"])

@@ -8,7 +8,7 @@ The default pass gives each app **20 minutes and 80 navigation actions**. It cov
 
 ## Install
 
-Use macOS or Linux, Python 3.9+, Android Studio's Android Emulator and platform-tools. Install Android SDK Build-Tools for local APK identification. Python dependencies are all standard library. Install and sign in to the CLI you plan to use.
+Use macOS or Linux, Python 3.9+, Android SDK platform-tools, and either Android Studio's Android Emulator or a phone with USB debugging. Install Android SDK Build-Tools for local APK identification. Python dependencies are all standard library. Install and sign in to the CLI you plan to use.
 
 ```sh
 python3 install.py --link                          # all detected tools
@@ -19,7 +19,9 @@ The installer targets ~/.agents/skills for Codex, ~/.claude/skills for Claude Co
 
 ## First run
 
-Create a dedicated Google Play AVD in Android Studio. Use fictional profile data. Sign in to Play manually if using the store, keep the store language English and save the AVD. An already installed package or a supplied APK also works without Play. Use a separate emulator for every simultaneous lane.
+The skill lists the connected phones and emulators and asks which one to use. You can also name it in your request. For a phone, read [Using a phone](skills/feature-scout/references/device.md#using-a-phone) first.
+
+For an emulator, create a dedicated Google Play AVD in Android Studio. Use fictional profile data. Sign in to Play manually if using the store, keep the store language English and save the AVD. An already installed package or a supplied APK also works without Play. Use a separate emulator for every simultaneous lane.
 
 ```sh
 F="$PWD/skills/feature-scout/scripts"
@@ -31,7 +33,7 @@ python3 "$F/scout.py" doctor
 python3 "$F/scout.py" find deskclock
 ```
 
-In Claude Code or agy, ask `/feature-scout Study Clock on my dedicated emulator-5556, output research, slug clock.` In Codex use `$feature-scout` or ask in ordinary language. Give the observed package ID when available. For a later pass, ask to study only the alarm settings with the same slug and output folder. The device guide includes the direct CLI commands.
+In Claude Code or agy, ask `/feature-scout Study Clock on my dedicated emulator-5556, output research, slug clock.` or say `on my connected phone`. In Codex use `$feature-scout` or ask in ordinary language. Give the observed package ID when available. For a later pass, ask to study only the alarm settings with the same slug and output folder. The device guide includes the direct CLI commands.
 
 ## A list on three computers
 
@@ -49,7 +51,7 @@ python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --shard 1/3
 python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --shard 1/3 --out research --exact-merge
 ```
 
-Use 2/3 and 3/3 on the other computers with their own dedicated serials. For a single computer omit --shard. Supply --apk-dir DIR to use your APKs. After each app, batch uninstalls the studied third-party package, including a copy present before the run. Use --keep-installed to preserve it. Built-in system apps stay installed. The batch limits lanes by RAM, checks disk space, holds a macOS idle-sleep assertion and starts a fresh CLI process for each app. Rerun with the same output to resume. STATUS.md and batch.log show progress.
+Use 2/3 and 3/3 on the other computers with their own dedicated serials. For a single computer omit --shard. Supply --apk-dir DIR to use your APKs. After each app, batch uninstalls the studied third-party package. On an emulator that includes a copy present before the run. On a phone, apps that were already there are skipped and kept. Use --keep-installed to preserve it. Built-in system apps stay installed. The batch limits lanes by RAM, checks disk space, holds a macOS idle-sleep assertion and starts a fresh CLI process for each app. Rerun with the same output to resume. STATUS.md and batch.log show progress.
 
 ## Read and combine
 
@@ -75,7 +77,7 @@ Ask the skill to merge the reports in combined. It groups equivalent behaviours,
 
 ## Runtime boundaries
 
-The host controller talks only to validated Android emulators. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never enters credentials, buys access or downloads APKs from websites.
+The host controller talks only to the chosen device: a validated Android emulator, or a phone approved with --allow-phone. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never enters credentials, buys access or downloads APKs from websites.
 
 Permission policies and shutdown behaviour differ by CLI. Check those before leaving a machine to run on its own. [Batch settings and recovery](skills/feature-scout/references/batch.md)
 
