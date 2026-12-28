@@ -170,9 +170,6 @@ def boot(name, port, out, headless):
         raise
 
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-
-
 class Device:
     def __init__(self, serial, deadline=None):
         self.serial = serial_id(serial)
@@ -270,7 +267,7 @@ class Device:
             match = re.search(r"(?:topResumedActivity|mResumedActivity).*?\bu\d+\s+([\w.]+)/([\w.$]+)", data)
         return (match[1], match[2]) if match else ("unknown", "")
 
-    def tree(self, emails=False):
+    def tree(self):
         # exec-out may have no controlling tty. Dump to shell-owned storage on the
         # selected emulator, and never parse a previous dump after a busy splash.
         path = "/data/local/tmp/feature-scout-" + uuid.uuid4().hex + ".xml"
@@ -302,8 +299,6 @@ class Device:
                     name = " · ".join(dict.fromkeys(filter(None,children)))[:180] or name
                 flags = [k for k in ("clickable", "scrollable", "checked", "selected", "focused", "password")
                          if a.get(k) == "true"]
-                if not emails:
-                    name = EMAIL.sub("<email>", name)
                 result.append(dict(label=name[:180], role=role, box=bounds, flags=flags))
         return result
 
@@ -378,66 +373,6 @@ def target_patch(grid, xy, frame):
     x, y = 64*xy[0]//frame.w, 48*xy[1]//frame.h
     return b"".join(grid[(r*64+max(0, x-2))*3:(r*64+min(64, x+3))*3]
                     for r in range(max(0, y-2), min(48, y+3)))
-
-
-GOOGLE_SHEETS = {"com.google.android.gms", "com.google.android.gsf.login", "com.android.credentialmanager"}
-# Anything here needs the operator, or gives the app more than a name, email and picture.
-SIGN_IN_STOP = re.compile(r"enter your password|wrong password|verify (?:it.s you|your identity)|2-step|verification code|"
-                          r"captcha|not a robot|couldn.t sign you in|email or phone|add (?:an? )?(?:google )?account to|"
-                          r"\b(?:see|view|edit|delete|manage|create|send|download)\b.{0,60}\b(?:drive|contacts|calendar|gmail|"
-                          r"emails|youtube|photos|files|classroom)\b", re.I)
-SIGN_IN_NEXT = re.compile(r"(?:continue(?: as .+)?|sign in|agree and (?:continue|share)|confirm)", re.I)
-
-
-def google_sign_in(dev, pkg):
-    """Use the first Google account the device lists. Never types anything or shows an address."""
-    picked, seen, end = False, False, time.monotonic() + 60
-    returned = 0
-    while time.monotonic() < end:
-        front = dev.focus()[0]
-        if front == pkg:
-            returned += 1
-            if returned >= (3 if seen else 8):
-                break
-            time.sleep(1)
-            continue
-        returned = 0
-        if front == "unknown":
-            time.sleep(1)
-            continue
-        if front not in GOOGLE_SHEETS:
-            raise Error(f"Sign-in opened {front}, which is not the device's Google chooser. Use back and record it.")
-        seen = True
-        nodes = dev.tree(emails=True)
-        if dev.focus()[0] != front:
-            continue
-        reason = next((n["label"] for n in nodes if "password" in n["flags"] or SIGN_IN_STOP.search(n["label"])), None)
-        if reason is not None:
-            dev.shell("input", "keyevent", "4")
-            raise Error("Google asked for something only the operator can give or approve. Record the sign-in as blocked.")
-        rows = sorted((n for n in nodes if EMAIL.search(n["label"])), key=lambda n: (n["box"][1], n["box"][0]))
-        addresses = list(dict.fromkeys(EMAIL.search(n["label"])[0] for n in rows))
-        buttons = [n for n in nodes if SIGN_IN_NEXT.fullmatch(n["label"].split(" · ")[0].strip())]
-        if rows and not picked and (len(addresses) > 1 or not buttons):
-            mine = [n for n in rows if addresses[0] in n["label"]]
-            mine = [n for n in mine if "clickable" in n["flags"]] or mine
-            target = min(mine, key=lambda n: (n["box"][2]-n["box"][0]) * (n["box"][3]-n["box"][1]))
-            picked = True
-        elif buttons and (picked or addresses):
-            target = next((n for n in buttons if "clickable" in n["flags"]), buttons[0])
-            picked = True
-        else:
-            time.sleep(1.5)
-            continue
-        dev.shell("input", "tap", *center(target))
-        time.sleep(3)
-    else:
-        raise Error("Google sign-in did not finish. Use back and record it.")
-    if not seen:
-        return "No Google chooser opened. Read screen. If a Google button is now visible, use signin on it."
-    if not picked:
-        raise Error("The Google chooser closed without an account. Read screen.")
-    return None
 
 
 STORE = "com.android.vending"
