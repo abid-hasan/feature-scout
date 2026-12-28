@@ -58,6 +58,11 @@ def markdown(s):
     return "\n".join(lines)+"\n"
 
 
+TELLING = {"RECORD_AUDIO","CAMERA","POST_NOTIFICATIONS","ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION",
+           "READ_MEDIA_IMAGES","READ_MEDIA_AUDIO","READ_CONTACTS","READ_CALENDAR","BLUETOOTH_CONNECT",
+           "ACTIVITY_RECOGNITION","SCHEDULE_EXACT_ALARM","SET_WALLPAPER"}
+
+
 def declarations(text, pkg):
     sources = {k:[] for k in ("Activities","Widgets","Notification channels","Shortcuts","Permissions")}
     mode, action = "", ""
@@ -84,6 +89,11 @@ def declarations(text, pkg):
                 sources["Permissions"].append(v)
             elif v:
                 mode = ""
+    # Plumbing says nothing about what a user can do.
+    sources["Permissions"] = [v for v in sources["Permissions"] if v.startswith("android.permission.") and
+                              v.rsplit(".",1)[1] in TELLING]
+    sources["Activities"] = [v for v in sources["Activities"] if v.rsplit(".",1)[-1] not in
+                             ("MainActivity","LauncherActivity","SplashActivity","UnityPlayerActivity")]
     return {k:list(dict.fromkeys(vals)) for k,vals in sources.items()}
 
 

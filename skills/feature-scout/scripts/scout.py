@@ -32,6 +32,7 @@ SENSITIVE = re.compile(r"\b(password|credit card|card number|billing address|cap
                        r"continue (?:as|with) (?:google|facebook|apple))\b", re.I)
 PROTECTED_ACTIVITY = re.compile(r"ResolverActivity|ChooserActivity|GrantCredentialsPermission|"
                                 r"ConfirmDeviceCredential|PaymentActivity|BillingActivity|AccountPicker", re.I)
+LAUNCHERS = {"com.android.launcher3", "com.google.android.apps.nexuslauncher"}
 ACTIONS = {"open", "screen", "screenshot", "tap", "swipe", "drag", "trace", "hold", "back", "type",
            "expected","coverage","target","page","excuse","opened","restart","mark","clip",
            "wait", "log", "status", "finish", "permission"}
@@ -176,7 +177,7 @@ def page_lines(text, a):
 def focus_ok(dev, pkg):
     front, activity = dev.focus()
     if front != pkg or PROTECTED_ACTIVITY.search(activity):
-        raise Error(f"Outside research screen ({front}). Use back to return.")
+        raise Error(f"Outside research screen ({front}). Use back, or open to return to the app.")
     return activity
 
 
@@ -228,8 +229,7 @@ def observe(dev, s, out, args):
         s["visits"].append(snap)
     s["last"] = dict(**snap, nodes=nodes, visual=visual)
     page=coverage.screen(s,act,nodes,frame,visual)
-    if visual:
-        s["last"]["target_grid"] = frame.signature(64, 48).hex()
+    s["last"]["target_grid"] = frame.signature(64, 48).hex()
     title = (f"{frame.w}x{frame.h} {'landscape' if frame.w > frame.h else 'portrait'} · "
              + (f"seen #{hit}" if hit else f"new #{len(s['visits'])}"))
     title += " · "+page["id"]+" "+page["name"]
@@ -262,11 +262,16 @@ def interact(dev, s, args, before_input=None):
     cmd, pkg = args.cmd, s["package"]
     if cmd == "back":
         front, act = dev.focus()
-        if front in {"unknown", "com.android.launcher3", "com.google.android.apps.nexuslauncher"}:
+        if front in {"unknown", *LAUNCHERS}:
             raise Error("No app or external sheet to return from. Use open.")
         dev.shell("input", "keyevent", "4")
         s.pop("pending_target",None)
         s.pop("last", None)
+        time.sleep(.8)
+        front = dev.focus()[0]
+        if front != pkg and front in {ad.STORE, *LAUNCHERS}:
+            dev.launch(pkg)
+            return "Back left the app, so it was reopened. This was its root screen. Read screen."
         return "Back"
     if cmd == "permission":
         if dev.focus()[0] not in PERMISSIONS:
@@ -289,13 +294,17 @@ def interact(dev, s, args, before_input=None):
         raise Error("Read screen first.")
     nodes = dev.tree()
     frame = dev.frame()
-    if old["size"] != [frame.w, frame.h] or tree_key(nodes) != old["key"]:
-        raise Error("Orientation or elements changed. Read screen again.")
+    if old["size"] != [frame.w, frame.h]:
+        raise Error("Orientation changed. Read screen again.")
+    # Kids apps animate all the time. A changed page is fine as long as the target itself stayed put.
+    moved = tree_key(nodes) != old["key"]
     labels = " ".join(n["label"] for n in nodes)
     if SENSITIVE.search(labels) or any("password" in n["flags"] for n in nodes):
         raise Error("Protected screen. Record and go back.")
-    if re.search(r"\b(start (?:your |a )?(?:free )?trial|subscribe now|confirm purchase|confirm payment)\b", labels, re.I):
-        raise Error("Offer or payment screen. Record and go back.")
+    # A trial or subscribe button is common on a home screen. Only that button is off limits (see
+    # below); store payment sheets belong to another package and are stopped by focus_ok.
+    if re.search(r"\bconfirm (?:your )?(?:purchase|payment)\b", labels, re.I):
+        raise Error("Payment screen. Record and go back.")
     if cmd == "type":
         value = args.value
         if args.purpose == "math-gate":
@@ -310,14 +319,19 @@ def interact(dev, s, args, before_input=None):
         if args.at:
             points = [point(args.at, frame)]
         elif args.number is not None:
-            if not 1 <= args.number <= min(64, len(nodes)):
+            if not 1 <= args.number <= min(64, len(old["nodes"])):
                 raise Error("Unknown visible element number.")
-            points = [ad.center(nodes[args.number-1])]
+            wanted = old["nodes"][args.number-1]
+            if not any(all(n[k] == wanted[k] for k in ("label", "role", "box")) for n in nodes):
+                raise Error("That element moved or disappeared. Read screen again.")
+            points = [ad.center(wanted)]
+            moved = False
         else:
             hit = ad.exact_control(nodes,args.text)
             if hit is None:
                 raise Error("Text missing or ambiguous. Read the screen and use its number.")
             points = [ad.center(hit)]
+            moved = False
         command = ["input", "tap", *points[0]]
     else:
         if len(args.coords) % 2 or not 2 <= len(args.coords) <= 64 or not 100 <= args.ms <= 5000:
@@ -329,7 +343,7 @@ def interact(dev, s, args, before_input=None):
             raise Error("Trace needs at least two points.")
         gesture = "draganddrop" if cmd == "drag" else "swipe"
         command = ["input", gesture, *points[0], *points[-1], args.ms]
-    if old["visual"]:
+    if old["visual"] or moved:
         stable_scene = ad.similar(bytes.fromhex(old["sig"]), frame.signature())
         before = bytes.fromhex(old.get("target_grid", ""))
         after = frame.signature(64, 48)
@@ -349,10 +363,13 @@ def interact(dev, s, args, before_input=None):
             if left<=x<right and top<=y<bottom and (DANGER.search(target["name"]) or ad.PRICE.search(target["name"])
                     or (target["status"]=="excused" and target["reason"].startswith(("purchase","login","external link","destructive")))):
                 raise Error("Protected registered target. Record and go back.")
-        for n in nodes:
+        under = [n for n in nodes if n["box"][0] <= x < n["box"][2] and n["box"][1] <= y < n["box"][3]]
+        for n in under:
             left, top, right, bottom = n["box"]
-            if left <= x < right and top <= y < bottom and (DANGER.search(n["label"]) or ad.PRICE.search(n["label"])):
-                raise Error("Protected action. Record and go back.")
+            # A page-sized container repeats the text of everything inside it.
+            container = (right-left)*(bottom-top) > .5*frame.w*frame.h and len(under) > 1
+            if not container and (DANGER.search(n["label"]) or ad.PRICE.search(n["label"])):
+                raise Error("Protected action. Choose another control or go back.")
     if focus_ok(dev, pkg) != act:
         raise Error("Focus changed before input.")
     if before_input:
@@ -634,7 +651,6 @@ def execute(a):
             if cmd=="restart":
                 if s.get("restarted") or s["package"] in {ad.STORE,"com.android.systemui","com.google.android.gms",*PERMISSIONS}:
                     raise Error("Restart unavailable for this pass or package.")
-                focus_ok(dev,s["package"])
                 s["restarted"]=True
                 s.pop("last",None)
                 s.pop("pending_target",None)
