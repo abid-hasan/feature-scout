@@ -127,7 +127,7 @@ def base_parser():
     b=subs.add_parser("clip")
     b.add_argument("name")
     b.add_argument("--seconds",type=int,default=6)
-    b.add_argument("--gesture",help="JSON argv for one guarded swipe, hold, drag or trace")
+    b.add_argument("--gesture",help="JSON argv for one guarded tap, swipe, hold, drag or trace")
     b=subs.add_parser("recall")
     b.add_argument("report",type=Path)
     b.add_argument("human",type=Path)
@@ -709,8 +709,8 @@ def execute(a):
                 gesture=None
                 if a.gesture:
                     argv=json.loads(a.gesture)
-                    if not isinstance(argv,list) or not argv or not all(isinstance(v,str) for v in argv) or argv[0] not in ("drag","trace","hold","swipe"):
-                        raise Error("Use one drag, trace, hold or swipe argv.")
+                    if not isinstance(argv,list) or not argv or not all(isinstance(v,str) for v in argv) or argv[0] not in ("tap","drag","trace","hold","swipe"):
+                        raise Error("Use one tap, drag, trace, hold or swipe argv.")
                     action=base_parser().parse_args(argv)
                     gesture=lambda start_capture: interact(dev,s,action,start_capture)
                 return media.record(dev,s,out,a.name,a.seconds,focus_ok,gesture)

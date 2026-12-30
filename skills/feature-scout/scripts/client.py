@@ -18,7 +18,7 @@ def main():
     temp.write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding="utf8")
     os.replace(temp, temp.with_suffix(".request"))
     answer = temp.with_suffix(".reply")
-    end = time.monotonic() + 75
+    end = time.monotonic() + 125
     while time.monotonic() < end:
         if answer.exists():
             packet = json.loads(answer.read_text(encoding="utf8"))
@@ -26,7 +26,7 @@ def main():
             print(packet["message"])
             return int(not packet["ok"])
         time.sleep(.1)
-    sys.exit("No reply from the batch controller within 75s.")
+    sys.exit("No reply from the batch controller within 125s.")
 
 
 if __name__ == "__main__":

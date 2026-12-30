@@ -24,6 +24,7 @@ SECTIONS = LEGACY[:-1] + ["Guessed", "Not reached"]
 AREAS = ["onboarding", "home and top-level sections", "one example per activity type",
          "parent area, settings and profiles", "plans and prices"]
 FIELDS = ["Steps", "Elements", "States", "Dropdown options", "Popups", "Access", "Screenshot"]
+DETAILS = ("summary", "rules", "motion", "timing", "audio", "haptics", "recovery", "limits")
 MISSING = "Not observed."
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -93,8 +94,7 @@ def new(slug, name, pkg, serial, minutes, steps):
                 seconds=minutes*60, limit=steps, steps=0, previous=0, phase="active",
                 features=[], screens=[], notes={}, covered=[], visits=[], deep="", owned=False)
     import checklist
-    for name in checklist.GENERIC:
-        checklist.add(s,"Kids checklist",name)
+    checklist.seed(s)
     return s
 
 
@@ -175,6 +175,14 @@ def log_feature(s, out, obj):
         feature[k] = clean(obj.get(k, MISSING))
     feature["defaults"] = clean(obj.get("defaults",MISSING))
     check_image(screenshot_path(out, s["slug"], feature["screenshot"]))
+    for key in DETAILS:
+        if key in obj:
+            feature[key] = clean(obj[key])
+    if "clip" in obj:
+        label = clean(obj["clip"], 65)
+        if not any(c["name"] == label and c.get("file") for c in s.get("clips", [])):
+            raise Error("Use a saved clip label.")
+        feature["clip"] = label
     feature["depth"] = obj.get("depth", "seen")
     if feature["depth"] not in ("seen","partial"):
         raise Error("Use depth seen or partial.")
@@ -222,6 +230,8 @@ def render(s):
     for clip in s.get("clips",[]):
         if clip.get("file"):
             sections["Screen map"].append(f"- Motion: [{clip['name']}]({slug}/{clip['file']})")
+            if clip.get("preview"):
+                sections["Screen map"].append(f"- Preview: [GIF]({slug}/{clip['preview']})")
     for p in s.get("history", []):
         sections["Facts"].append(f"- Earlier pass: {p['date']} · {p['area']} · {p['device']} · "
                                  f"v{p['version']} · {p['minutes']} min · {p['phase']} · {p['reason']}")
@@ -230,6 +240,14 @@ def render(s):
     for f in s["features"]:
         parts_f = [f"### {f['id']} — {f['name']}", "",
                    "- Steps: " + " ".join(f"{i}. {v}" for i, v in enumerate(f["steps"], 1))]
+        if f.get("summary"):
+            parts_f.insert(2, "- Summary: " + f["summary"])
+        for key in DETAILS[1:]:
+            if key in f:
+                parts_f.append(f"- {key.title()}: {f[key]}")
+        if f.get("clip"):
+            clip = next(c for c in s["clips"] if c["name"] == f["clip"])
+            parts_f.append(f"- Clip: [motion]({slug}/{clip['file']})")
         for title, key in zip(FIELDS[1:-1], ("elements", "states", "dropdown", "popups", "access")):
             parts_f.append(f"- {title}: {f[key]}")
         if "defaults" in f:
@@ -322,7 +340,7 @@ def validate(path, doc=None):
         check_image(screenshot_path(path.parent.parent, slug, shot[1][len(slug)+1:]))
         seen.add(ident)
         features.append(dict(ref=slug+"/"+ident, app=slug, title=title[1], name=name.strip(),
-                             shot="apps/"+shot[1], note=fields["Steps"], states=fields["States"],
+                             details=fields, shot="apps/"+shot[1], note=fields["Steps"], states=fields["States"],
                              elements=fields["Elements"], access=fields["Access"],defaults=fields.get("Defaults",MISSING)))
     return features
 

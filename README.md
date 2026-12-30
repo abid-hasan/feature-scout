@@ -87,7 +87,7 @@ Permission policies and shutdown behaviour differ by CLI. Check those before lea
 
 Before launch, the tool spends up to 150 seconds building `apps/<slug>/expected.md` from public Play claims, release notes, listing captions, the developer site, available Android package declarations and common kids-app checks. Add the official URL in a CSV/JSON `site` field or with `start --site URL`. Unavailable sources get a reason. An unseen claim stays in **Not reached**.
 
-`coverage.md` lists the controls on each observed screen, including visual targets registered on a game canvas. Opened and excused controls have separate lists. The final count is a measure of the run's reach. The last 15% of exploration is for incomplete features, a single restart and checking progress after creating local data. Mark a still with `mark home.png --number 3` or record up to three silent motion clips with `clip`.
+`coverage.md` lists the controls on each observed screen, including visual targets registered on a game canvas. Opened and excused controls have separate lists. The final count is a measure of the run's reach. The last 15% of exploration is for incomplete features, a single restart and checking progress after creating local data. Mark a still with `mark home.png --number 3` or record silent motion clips of 1–60 seconds each within the session budget with `clip`.
 
 ```sh
 python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --out research --verify
@@ -100,3 +100,7 @@ Verification reserves up to 90 seconds inside a batch app's allowance. A fresh r
 The expected-list, coverage and missed-feature workflow draws on ideas from **feature-spy by farhans-codes**.
 
 [MIT License](LICENSE)
+
+## Compare a project and prepare a handoff
+
+In Codex use `$feature-scout`, in Claude use `/feature-scout`. Supply a Play link or existing reports, target project and revision. Ask for an implementation brief to get HANDOFF.md and a local tracker-draft.json. See [the comparison workflow](skills/feature-scout/references/handoff.md). Run the coordinating session with a connected Notion tool and explicitly request publication to add reviewed gaps. Provide a tracker link or a local [project mapping](skills/feature-scout/references/notion.md). The standalone CLI never publishes.

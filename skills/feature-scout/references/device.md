@@ -1,6 +1,6 @@
 # Device workflow
 
-Start in the research project folder. Set F to the installed skill's scripts folder. Global options go before the verb. Environment variables save repetition.
+Start in the research project folder. Resolve F from this SKILL.md, e.g. "$HOME/.agents/skills/feature-scout/scripts" in Codex or "$HOME/.claude/skills/feature-scout/scripts" in Claude. The example below assumes a repository checkout. Global options go before the verb. Environment variables save repetition.
 
 ```sh
 F="$PWD/skills/feature-scout/scripts"

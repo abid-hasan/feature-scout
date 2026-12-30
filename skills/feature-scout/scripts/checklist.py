@@ -21,11 +21,21 @@ import read_job
 
 GENERIC = ("First-run choices and defaults", "Home and drawer destinations",
            "Completing an activity", "First item of a list", "Local Create/Add flow",
-           "Response to a locked content tile", "Local favourites", "Saved drawings",
-           "Progress after completion", "Parent gate", "Parent report", "Local child profiles",
-           "Language choices", "Sound defaults", "Free and paid plans", "Child-facing ads or upgrades",
+           "Response to locked content", "Local favourites", "Progress after completion",
+           "Language choices", "Sound defaults", "Free and paid plans", "Ads or upgrades",
+           "Validation and recovery", "Settings and profiles", "Empty and populated views",
            "Search results and filters", "Return after restart")
 PREP_SECONDS = 150
+
+
+def seed(s):
+    for item in GENERIC:
+        add(s, "App checklist", item)
+    if re.search(r"kids?|child|toddler|preschool|শিশু|বাচ্চা", s["name"]+" "+s["package"], re.I):
+        for item in ("Parent gate", "Parent report", "Local child profiles", "Saved drawings",
+                     "Child-facing ads or upgrades", "Response to a locked content tile"):
+            add(s, "Kids checklist", item)
+
 
 
 def add(s, source, name):
@@ -51,7 +61,7 @@ def markdown(s):
     lines = ["# Expected capabilities", "", *["- Source check — " + gap for gap in s.get("source_gaps",[])], ""]
     def priority(item):
         source=item["source"]
-        return 2 if source.startswith("Package · ") else (1 if source=="Kids checklist" else 0)
+        return 2 if source.startswith("Package · ") else (1 if source in ("App checklist","Kids checklist") else 0)
     for e in sorted(s.get("expected",[]),key=priority):
         end = f"[screenshot]({e['shot']})" if e.get("shot") else reason(s,e)
         lines.append(f"- {e['id']} [{e['source']}] {e['name']} — {end}")
@@ -274,8 +284,7 @@ def text_leads(s, sources):
 def build(s, dev, out, agent, model, site):
     if s.get("prep_done"):
         return
-    for item in GENERIC:
-        add(s,"Kids checklist",item)
+    seed(s)
     gaps=s.setdefault("source_gaps",[])
     deadline=s["prep_started"]+PREP_SECONDS
     with tempfile.TemporaryDirectory(dir=rp.state_path(out,s["slug"]).parent) as tmp:

@@ -29,3 +29,15 @@ The app's evidence folder also contains expected.md and coverage.md. Facts links
 An optional independent evidence review moves an unsupported feature or observation into Guessed with its original ID and explanation. The master list excludes guessed features and names their IDs. The review packet contains the draft, claims index, checklist, coverage and actual images. It omits conversation history, CLI logs and journals.
 
 After a person explores the same app, put one capability per line in a UTF-8 text file. Run `scout.py --out OUT recall OUT/apps/SLUG.md HUMAN.txt`. Use `human wording | exact observed feature name` or `human wording | F003` to supply a known equivalent. Matching normalizes case, punctuation and spacing. Only observed feature entries count. The command prints found and missed rows and adds each distinct miss to OUT/learning/misses.md. The team can append its own notes there. When the same slug is studied again, recorded human misses return as expected leads.
+
+## Feature detail for implementation
+
+For every new feature include these optional JSON fields in the same log feature object. Older reports remain readable. Use short plain text in the requested language. Use "Not observed." for unknowns. Keep proposals outside observations.
+
+- summary — user outcome in one sentence. rules — triggers, conditions, calculations, data changes, persistence and reset.
+- motion — element, trigger, direction, scale/opacity, sequencing, interruption and resulting state. timing — observed duration, delay, loop, method and uncertainty. Use approximate language unless measured.
+- audio — cue, speech vs effect, trigger, stop/replay, mute behaviour and how verified. haptics — touch feedback only when confirmed. Silent video, speaker icons and accessibility labels do not prove audible output. Use authorized playback evidence when available. Never capture microphone, credentials or unrelated audio.
+- recovery — empty/error, validation, retry, cancel, back and resume. limits — states not reached and why.
+- clip — optional saved label without extension, e.g. "picker-open". Only reference a successful recording. Record other states as named screens or additional clips and list their labels in motion. Include entry and outcome evidence for complex flows.
+
+For any app category, interpret the fixed legacy headings as applicable. Use Content inventory for core workflows, Games and activities for interactive tasks, parent area for settings, roles and profiles. Record inapplicable coverage explicitly. Check child-specific areas only where present. Use a safe reversible example per distinct workflow, including a failure path where practical. Avoid real uploads, purchases, messages or changes to shared data.

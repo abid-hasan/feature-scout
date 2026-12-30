@@ -1,6 +1,6 @@
 # Running a list of apps
 
-Use macOS or Linux, Python 3.9+, Android SDK and a locally authenticated CLI. Ask the operator which devices to use and pass them with --devices. In a terminal, leaving it out shows a numbered list to choose from. Give each emulator a dedicated profile with fictional data. Inspect the plan before starting the queue.
+Use macOS or Linux, Python 3.9+, Android SDK and a locally authenticated CLI. If not already specified, ask the operator which devices to use and pass them with --devices. In a terminal, leaving it out shows a numbered list to choose from. Give each emulator a dedicated profile with fictional data. Inspect the plan before starting the queue.
 
 ```sh
 python3 skills/feature-scout/scripts/batch.py apps.csv --agent codex --devices emulator-5556 --shard 1/3 --out research --dry-run

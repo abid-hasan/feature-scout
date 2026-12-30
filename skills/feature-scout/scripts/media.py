@@ -80,20 +80,21 @@ def convert(mp4, deadline):
     except ad.Error:
         gif.unlink(missing_ok=True)
         return mp4
-    mp4.unlink()
     return gif
 
 
 def record(dev, s, out, name, seconds, focus, gesture=None):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,64}",name) or not 1 <= seconds <= 15:
-        raise ad.Error("Use a short lowercase clip label and 1–15 seconds.")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,64}",name) or not 1 <= seconds <= 60:
+        raise ad.Error("Use a short lowercase clip label and 1–60 seconds.")
     directory = rp.screenshot_path(out,s["slug"],name+".png").parent
     directory.mkdir(parents=True,exist_ok=True)
     clips = s.setdefault("clips",[])
-    if len(clips) >= 3 or any(c["name"] == name for c in clips):
-        raise ad.Error("Use a unique clip name. Three capture attempts per app.")
+    if any(c["name"] == name for c in clips):
+        raise ad.Error("Use a unique clip name. Record within the remaining session budget.")
     if rp.remaining(s) < seconds+2:
         raise ad.Error("Insufficient time for this clip.")
+    if shutil.disk_usage(directory).free < 256 * 1024**2:
+        raise ad.Error("Less than 256 MiB available for motion evidence.")
     focus(dev,s["package"])
     entry = dict(name=name, status="interrupted")
     clips.append(entry)
@@ -150,12 +151,14 @@ def record(dev, s, out, name, seconds, focus, gesture=None):
             mp4 = Path(tmp)/ (name+".mp4")
             mp4.write_bytes(data)
             result = convert(mp4,deadline)
-            target = directory / result.name
-            if target.exists():
+            if any((directory / f.name).exists() for f in (mp4, result)):
                 raise ad.Error("Clip already exists.")
-            os.replace(result,target)
-        entry.update(status="saved", file=target.name)
-        return target.name
+            os.replace(mp4, directory / mp4.name)
+            entry.update(status="saved", file=mp4.name)
+            if result != mp4:
+                os.replace(result, directory / result.name)
+                entry["preview"] = result.name
+        return mp4.name
     finally:
         stop.set()
         if proc is not None:
