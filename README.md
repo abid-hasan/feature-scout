@@ -1,106 +1,98 @@
 # Feature Scout
 
-Study Android competitor apps and hand the team one illustrated feature report per app. Each report describes the observed steps, controls, choices, feedback, access and unfinished areas. A combined Markdown checklist and CSV show which apps share each feature and link back to a concrete example.
+**Give your AI agent an Android app. Get a screenshot guide to its features and a checklist of what your project is missing.**
 
-The default pass gives each app **20 minutes and 80 navigation actions**. It covers onboarding, the top-level sections, one example per activity mechanic, parent settings and visible plans. A focused deep pass adds evidence to the existing file.
+Works with **Codex**, **Claude Code** and **Antigravity** on macOS and Linux. You can audit one screen, explore a whole app or compare several apps.
 
-[বাংলা গাইড](docs/USAGE.bn.md) · [Device commands](skills/feature-scout/references/device.md) · [Batch operation](skills/feature-scout/references/batch.md) · [Report fields](skills/feature-scout/references/report.md)
+[বাংলা গাইড](docs/USAGE.bn.md) · [First audit](#run-your-first-audit) · [Example prompts](#example-prompts) · [Results](#where-to-find-your-results)
 
-## Install
+## Set up once
 
-Use macOS or Linux, Python 3.9+, Android SDK platform-tools, and either Android Studio's Android Emulator or a phone with USB debugging. Install Android SDK Build-Tools for local APK identification. Python dependencies are all standard library. Install and sign in to the CLI you plan to use.
+**Already see Feature Scout in your agent’s skills?** [Skip to your first audit](#run-your-first-audit).
 
-```sh
-python3 install.py --link                          # all detected tools
-python3 install.py --codex --claude --agy           # copy to selected tools
-```
+If you use an Android development machine, you may already have everything you need.
 
-The installer targets ~/.agents/skills for Codex, ~/.claude/skills for Claude Code and ~/.gemini/skills for Antigravity. It backs up an unrelated existing install. Restart the CLI after installation. To remove managed installs, run `python3 install.py --uninstall`. The scripts also work directly from this folder.
+- **On your computer** — a signed-in agent CLI, Git and Python 3.9 or newer. No `pip install` or virtual environment is needed.
+- **For a live audit** — Android Platform Tools (`adb`) and **one** test device. Use a running emulator **or** a USB-debugging phone. Existing reports can be reviewed without a device.
 
-## First run
-
-The skill lists the connected phones and emulators and asks which one to use. You can also name it in your request. For a phone, read [Using a phone](skills/feature-scout/references/device.md#using-a-phone) first.
-
-If an app needs an account, the skill signs in by itself with the first Google account on that device. It never types a password. Add `--no-sign-in` to stay signed out. [Details](skills/feature-scout/references/device.md#apps-that-need-an-account)
-
-For an emulator, create a dedicated Google Play AVD in Android Studio. Use fictional profile data. Sign in to Play manually if using the store, keep the store language English and save the AVD. An already installed package or a supplied APK also works without Play. Use a separate emulator for every simultaneous lane.
+Run this once in Terminal.
 
 ```sh
-F="$PWD/skills/feature-scout/scripts"
-python3 "$F/scout.py" avds
-python3 "$F/scout.py" --out research boot Pixel_Tablet
-# Replace this example with the new serial printed by boot.
-export SCOUT_DEVICE=emulator-5556 SCOUT_OUT="$PWD/research" SCOUT_SLUG=clock
-python3 "$F/scout.py" doctor
-python3 "$F/scout.py" find deskclock
+git clone https://github.com/abid-hasan/feature-scout.git
+cd feature-scout
+python3 install.py --link
 ```
 
-In Claude Code or agy, ask `/feature-scout Study Clock on my dedicated emulator-5556, output research, slug clock.` or say `on my connected phone`. In Codex use `$feature-scout` or ask in ordinary language. Give the observed package ID when available. For a later pass, ask to study only the alarm settings with the same slug and output folder. The device guide includes the direct CLI commands.
+The last command links the skill folder to the supported agent CLIs it finds. It installs no Python packages. Keep the folder in place and open a new agent session. If you already cloned the repo, run only the last command from its root.
 
-## A list on three computers
+<details>
+<summary>Why Python? Do I need any other tools?</summary>
 
-Prepare one ordered CSV, JSON array or one-app-per-line text list. Use real package IDs from the Play listings. This CSV uses built-in apps as examples. The installed Clock package varies by system image.
+Python runs the device controls, saves evidence and builds the reports. Your agent calls these scripts for you. The setup command only registers the skill.
 
-```csv
-name,package
-Clock,com.google.android.deskclock
-Settings,com.android.settings
-Contacts,com.google.android.contacts
-```
+| If you want to… | You need… |
+| --- | --- |
+| Use an app already on the emulator | Its app name or Android package ID |
+| Get a free app from Google Play | A test device signed in to Play with the store in English |
+| Identify a local APK | Android SDK Build-Tools |
+| Save a GIF alongside an MP4 | FFmpeg |
+| Publish to Notion | A connected Notion tool with access to the tracker |
 
-```sh
-python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --shard 1/3 --out research --dry-run
-python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --shard 1/3 --out research --exact-merge
-```
+To link only one agent, use `python3 install.py --codex --link` or replace `--codex` with `--claude` or `--agy`. These are alternatives. To update a linked skill, run `git pull --ff-only` inside the repo and reopen the agent. To remove managed links, run `python3 install.py --uninstall`.
 
-Use 2/3 and 3/3 on the other computers with their own dedicated serials. For a single computer omit --shard. Supply --apk-dir DIR to use your APKs. After each app, batch uninstalls the studied third-party package. On an emulator that includes a copy present before the run. On a phone, apps that were already there are skipped and kept. Use --keep-installed to preserve it. Built-in system apps stay installed. The batch limits lanes by RAM, checks disk space, holds a macOS idle-sleep assertion and starts a fresh CLI process for each app. Rerun with the same output to resume. STATUS.md and batch.log show progress.
+</details>
 
-## Read and combine
+## Run your first audit
+
+1. Start a test emulator or connect an unlocked [test phone](skills/feature-scout/references/device.md#using-a-phone).
+2. Open the project you want to compare in your agent. Paste the prompt below **in chat**. Replace `<Play Store URL>` with a real link or the name of an installed app.
+3. Choose a device when asked. The agent will explore the app and show you where it saved the report.
+
+**Codex**
 
 ```text
-research/
-  apps/clock.md
-  apps/clock/home.png
-  STATUS.md
-  batch.log
-  MASTER-FEATURES.md
-  MASTER-FEATURES.csv
-  .scout/                 local journals, previews and job logs
+$feature-scout Explore <Play Store URL> on my test emulator.
+Stay signed out and keep the app installed. Save the report in research/.
+Show me the main features, screenshots and anything you couldn't verify.
 ```
 
-Copy each shard's apps/ contents into a common apps/ folder. Keep the images beside the matching report. Validate and create the exact-name draft with these commands.
+**Claude Code or Antigravity** — use the same prompt starting with `/feature-scout`.
 
-```sh
-python3 "$F/scout.py" --out combined validate
-python3 "$F/scout.py" --out combined merge
-```
+> **Use a test device.** By default, an app that requires login can use the device’s first Google account. Cleanup can remove third-party apps from an emulator, including previously installed copies. The example above asks to skip sign-in and keep the app. The skill never enters passwords, pays or starts trials.
 
-Ask the skill to merge the reports in combined. It groups equivalent behaviours, picks the best example, writes build notes and checks that every app/feature ID appears exactly once. A normal batch does this review at the end. Use --exact-merge to defer it for individual shards. [Merge instructions](skills/feature-scout/references/merge.md)
+## Example prompts
 
-## Runtime boundaries
+| Goal | Ask your agent |
+| --- | --- |
+| Study one flow | Explore only the search filters in the installed app. Show the default state, an empty result, and what happens after clearing filters. |
+| Compare with your code | Compare the report in research/ with the latest origin/main. List what exists, what is partial, and what is missing. Cite the relevant files. |
+| Prepare a feature brief | For each missing feature, give me a short summary followed by screen flow, animation details, error handling and manual QA checks. |
+| Review several apps | Audit the apps in apps.csv on my phone and emulator in parallel. Stay signed out, keep them installed and combine duplicate features. |
+| Add to Notion | Add only confirmed gaps to this Notion tracker: <tracker URL>. Check for duplicates first and include source links and screenshots. |
 
-The host controller talks only to the chosen device: a validated Android emulator, or a phone approved with --allow-phone. Screens with sparse accessibility expose a downscaled 10% grid. Report screenshots keep their full size and orientation. The researcher interprets a canvas visually. Motion can make a scene too unstable to target. Protected or unfamiliar screens are documented and left. Sound playback needs independent observation. Store provisioning accepts an English free Install control or records the reason it stopped. It never types credentials, buys access or downloads APKs from websites.
+You can also ask in Bangla.
 
-Permission policies and shutdown behaviour differ by CLI. Check those before leaving a machine to run on its own. [Batch settings and recovery](skills/feature-scout/references/batch.md)
+> `$feature-scout` এই অ্যাপটা এমুলেটরে দেখে আমাদের main ব্রাঞ্চের সঙ্গে মেলাও। মিসিং ফিচারগুলোর স্ক্রিনশট আর কাজের ধাপ বাংলায় দাও।
 
-## Catching missed features
+## Where to find your results
 
-Before launch, the tool spends up to 150 seconds building `apps/<slug>/expected.md` from public Play claims, release notes, listing captions, the developer site, available Android package declarations and common kids-app checks. Add the official URL in a CSV/JSON `site` field or with `start --site URL`. Unavailable sources get a reason. An unseen claim stays in **Not reached**.
+If you chose `research/`, open the matching file there.
 
-`coverage.md` lists the controls on each observed screen, including visual targets registered on a game canvas. Opened and excused controls have separate lists. The final count is a measure of the run's reach. The last 15% of exploration is for incomplete features, a single restart and checking progress after creating local data. Mark a still with `mark home.png --number 3` or record silent motion clips of 1–60 seconds each within the session budget with `clip`.
+| File | What you get |
+| --- | --- |
+| `apps/<app>.md` | Screens, actions, outcomes and links to evidence |
+| `apps/<app>/` | Screenshots, any recorded clips, and a list of what was checked or missed |
+| `HANDOFF.md` | A short summary and detailed implementation notes for a comparison or brief |
+| `tracker-draft.json` | Proposed tracker entries for review before publishing |
+| `MASTER-FEATURES.md` and `.csv` | A combined list after merging multiple reports |
+| `STATUS.md` | Progress during a batch run |
 
-```sh
-python3 "$F/batch.py" apps.csv --agent codex --devices emulator-5556 --out research --verify
-python3 "$F/scout.py" --out combined merge --verify --agent codex
-python3 "$F/scout.py" --out combined recall combined/apps/clock.md human-clock.txt
-```
+A default pass allows **20 minutes or 80 navigation actions per app**, whichever comes first. Ask for a deeper pass using the same report folder to revisit missed screens. Clips are silent. The report flags unverified behaviour.
 
-Verification reserves up to 90 seconds inside a batch app's allowance. A fresh reader receives only the draft and evidence. Unsupported claims move to **Guessed** and the master file accounts for their IDs. Human findings accumulate in `learning/misses.md` under the output folder. Optional ffmpeg produces small GIFs from Android screen recordings. MP4 works without it.
+**Notion is optional.** Results stay local unless you explicitly ask the agent to publish. The standalone scripts never write to Notion.
 
-The expected-list, coverage and missed-feature workflow draws on ideas from **feature-spy by farhans-codes**.
+## More guides
 
-[MIT License](LICENSE)
+[Device controls](skills/feature-scout/references/device.md) · [Batch runs and recovery](skills/feature-scout/references/batch.md) · [Report format](skills/feature-scout/references/report.md) · [Merge reports](skills/feature-scout/references/merge.md) · [Project comparison](skills/feature-scout/references/handoff.md) · [Notion](skills/feature-scout/references/notion.md)
 
-## Compare a project and prepare a handoff
-
-In Codex use `$feature-scout`, in Claude use `/feature-scout`. Supply a Play link or existing reports, target project and revision. Ask for an implementation brief to get HANDOFF.md and a local tracker-draft.json. See [the comparison workflow](skills/feature-scout/references/handoff.md). Run the coordinating session with a connected Notion tool and explicitly request publication to add reviewed gaps. Provide a tracker link or a local [project mapping](skills/feature-scout/references/notion.md). The standalone CLI never publishes.
+The coverage and missed-feature workflow draws on ideas from **feature-spy by farhans-codes**. [MIT License](LICENSE)
