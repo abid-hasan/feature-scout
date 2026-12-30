@@ -24,6 +24,7 @@ def source(out, item):
     if pkg and pkg[1] != "Unresolved":
         url = "https://play.google.com/store/apps/details?id=" + package_id(pkg[1])
     return dict(ref=item["ref"], name=item["title"], url=url, screenshot=item["shot"],
+                flow=[dict(frame, shot="apps/"+item["app"]+"/"+frame["shot"]) for frame in item["flow"]],
                 observations=item["details"])
 
 
@@ -88,6 +89,10 @@ def build(out, plan, existing):
         details.extend(["## " + name, "", *[line.replace("## ", "### ", 1) if line.startswith("## ") else line for line in body], ""])
         for s in sources:
             details.append(f"- [{s['ref']}]({s['screenshot']})")
+            for n, frame in enumerate(s["flow"], 1):
+                details.extend(["", f"{n}. {frame['caption']}", "", f"![{frame['stage']}]({frame['shot']})"])
+            if "Depth" in s["observations"]:
+                details.append(label("Incomplete screen flow", "সব ধাপের ছবি পাওয়া যায়নি"))
             if "Clip" in s["observations"]:
                 details.append("- " + s["observations"]["Clip"].replace("](", "](apps/", 1))
         details.append("")

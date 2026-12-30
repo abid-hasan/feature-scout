@@ -38,9 +38,9 @@ Check time and actions with `status` after each activity type. Start the second 
 
 Within the same allowance, complete one activity, save one local drawing and favourite one item wherever those mechanics exist. Revisit the gallery, progress and parent report and compare with their empty states. Use `restart` once on the selected app, inspect resume cards, welcome-back prompts and saved defaults, then capture changes. A restart preserves local app data. If a flow is blocked or the reserve expires, record the specific gap. Finish at the limit even with unopened controls.
 
-## Optional evidence
+## Motion and annotations
 
-Use `mark picker.png --number 4` to outline the element from that saved frame, or `mark picker.png --box 120 80 260 158` in full-size pixels. The result has its own filename. Keep the original if the box is uncertain. For motion, use `clip matching --seconds 8 --gesture '["drag","20%","58%","73%","39%","--ms","900"]'` on a safe, nonpersonal app screen. Without --gesture it captures an existing animation. Record distinct transitions within the time, disk and action budget. Each silent clip lasts 1–60 seconds. Keep the MP4 for timing. GIF previews use 6 fps. A tap also works with --gesture '["tap","--number","4"]'. A feature still needs a screenshot.
+Use `mark picker.png --number 4` to outline the element from that saved frame, or `mark picker.png --box 120 80 260 158` in full-size pixels. The result has its own filename. Keep the original if the box is uncertain. For motion, use `clip matching --seconds 8 --gesture '["drag","20%","58%","73%","39%","--ms","900"]'` on a safe, nonpersonal app screen. Without --gesture it captures an existing animation. Record distinct transitions within the time, disk and action budget. Each silent clip lasts 1–60 seconds. Keep the MP4 for timing. GIF previews use 6 fps. A tap also works with --gesture '["tap","--number","4"]'. A clip supplements the required ordered screenshots.
 
 ## Adapt the pass to the product
 

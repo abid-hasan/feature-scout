@@ -41,3 +41,26 @@ For every new feature include these optional JSON fields in the same log feature
 - clip — optional saved label without extension, e.g. "picker-open". Only reference a successful recording. Record other states as named screens or additional clips and list their labels in motion. Include entry and outcome evidence for complex flows.
 
 For any app category, interpret the fixed legacy headings as applicable. Use Content inventory for core workflows, Games and activities for interactive tasks, parent area for settings, roles and profiles. Record inapplicable coverage explicitly. Check child-specific areas only where present. Use a safe reversible example per distinct workflow, including a failure path where practical. Avoid real uploads, purchases, messages or changes to shared data.
+
+## Required ordered feature evidence
+
+Every feature gets an ordered sequence inside that feature, including every meaningful interaction and its visible result. A dashboard tile is navigation context only. Never count home, store, menu-only, loading, ads, target-app screens or duplicate frames as proof. Inspect the actual pixels and the focused package. Keep unrelated screens out of the sequence. A single screenshot is partial even if a page contains several controls.
+
+Use screenshot for each state. Pass the first inner screen as screenshot and include flow and reviewed in log feature. Example JSON fields for a reader:
+
+```json
+{
+  "screenshot": "reader-open.png",
+  "flow": [
+    {"stage":"inside","shot":"reader-open.png","caption":"The story opens with the default type size."},
+    {"stage":"action","shot":"size-panel.png","caption":"Tap Aa to see the size choices."},
+    {"stage":"result","shot":"large-text.png","caption":"Large reflows this paragraph."},
+    {"stage":"return","shot":"size-restored.png","caption":"Reopening keeps the selected size."}
+  ],
+  "reviewed": true
+}
+```
+
+Use inside first, then action, then result. Repeat stages as needed. Add alternate, retry and return for distinct branches, errors, restart or persistence. Capture tab and mode changes, validation, selection feedback, completion and back behaviour where applicable. For a game include setup, first round, miss, correct answer, score, end screen and replay. For a list include the opened item, a different selection and what happens on return. For playback include playing and stopped controls. For animation capture before, during and after, plus a clip when safe. Never create artificial screens to reach a count.
+
+Set reviewed true only after visually checking every screenshot in order against the steps, with all relevant branches covered. Otherwise set depth partial and state the missing steps in limits. Re-log the same feature ID with the entire sequence on a deep pass. Legacy single-image reports remain readable but require new evidence before publication. On a truly static one-screen feature, preserve the single image and describe the limitation. Never invent interactions.

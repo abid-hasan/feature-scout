@@ -80,14 +80,14 @@ If you chose `research/`, open the matching file there.
 
 | File | What you get |
 | --- | --- |
-| `apps/<app>.md` | Screens, actions, outcomes and links to evidence |
+| `apps/<app>.md` | Ordered screenshots from inside each feature, with actions, outcomes and missing steps |
 | `apps/<app>/` | Screenshots, any recorded clips, and a list of what was checked or missed |
 | `HANDOFF.md` | A short summary and detailed implementation notes for a comparison or brief |
 | `tracker-draft.json` | Proposed tracker entries for review before publishing |
 | `MASTER-FEATURES.md` and `.csv` | A combined list after merging multiple reports |
 | `STATUS.md` | Progress during a batch run |
 
-A default pass allows **20 minutes or 80 navigation actions per app**, whichever comes first. Ask for a deeper pass using the same report folder to revisit missed screens. Clips are silent. The report flags unverified behaviour.
+A default pass allows **20 minutes or 80 navigation actions per app**, whichever comes first. Ask for a deeper pass using the same report folder to revisit missed screens. A menu tile alone stays incomplete. Ask for a screenshot audit to fill gaps in existing tracker entries. Clips are silent. The report flags unverified behaviour.
 
 **Notion is optional.** Results stay local unless you explicitly ask the agent to publish. The standalone scripts never write to Notion.
 

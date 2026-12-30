@@ -29,6 +29,10 @@ After the device is chosen, finish the whole job without asking the operator any
 - **A list of apps, on one or more computers.** Use [the batch runner](references/batch.md). It can run at any time. Report actual parallel lanes, queue and blockers. Use --verify for a fresh screenshot check within the app budget.
 - **One build list.** Follow [the merge procedure](references/merge.md). Validate the source reports, group equivalent behaviours, choose an example, and account for every source feature ID. Use recall for a later human inventory.
 
+## Verify the full flow
+
+Read [ordered screenshot requirements](references/report.md#required-ordered-feature-evidence) for every audit and screenshot repair. Open the feature and capture each meaningful step, interaction, outcome, alternate path and return. Inspect each frame visually. A home card, listing, or lone screenshot stays partial. For repairs, inspect existing images even when the column is populated. Track specific missing states.
+
 ## Deliver the result
 
 After a device pass or batch, keep the original validated reports. For feature analysis, comparison or implementation planning follow [handoff](references/handoff.md) in the parent session. Show the short summary first and link the detailed local brief. Preserve a requested raw inventory or merge-only output. Only if the user explicitly asks to add or sync features, use [Notion publishing](references/notion.md) after comparison. A mention of Notion or a tracker link alone never authorizes writes. Do not implement app code during a scout.

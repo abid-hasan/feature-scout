@@ -161,6 +161,32 @@ def check_image(path):
     raise Error(f"Missing or invalid PNG: {path}")
 
 
+def flow_frames(out, slug, frames):
+    """Validate ordered in-app evidence, including portable reports."""
+    if not isinstance(frames, list):
+        raise Error("flow must be an ordered array of {stage,shot,caption}.")
+    result, seen = [], set()
+    for frame in frames:
+        if not isinstance(frame, dict) or frame.get("stage") not in (
+                "inside", "action", "result", "alternate", "retry", "return"):
+            raise Error("Invalid flow stage. Exclude launchers, store images and menu tiles.")
+        name = clean(frame.get("shot"), 105)
+        path = screenshot_path(out, slug, name)
+        check_image(path)
+        fingerprint = hashlib.sha256(path.read_bytes()).digest()
+        if fingerprint in seen:
+            raise Error("Duplicate flow screenshot. Capture the changed state.")
+        seen.add(fingerprint)
+        result.append(dict(stage=frame["stage"], shot=name, caption=clean(frame.get("caption"), 500)))
+    return result
+
+
+def flow_complete(frames):
+    stages = [f["stage"] for f in frames]
+    return (stages[:1] == ["inside"] and "action" in stages
+            and "result" in stages[stages.index("action")+1:])
+
+
 def log_feature(s, out, obj):
     if not isinstance(obj, dict):
         raise Error("feature expects a JSON object.")
@@ -186,6 +212,12 @@ def log_feature(s, out, obj):
     feature["depth"] = obj.get("depth", "seen")
     if feature["depth"] not in ("seen","partial"):
         raise Error("Use depth seen or partial.")
+    frames = flow_frames(out, s["slug"], obj.get("flow", []))
+    feature["flow"] = frames
+    if frames:
+        feature["screenshot"] = frames[0]["shot"]
+    if not flow_complete(frames) or obj.get("reviewed") is not True:
+        feature["depth"] = "partial"
     if "id" in obj:
         prior = next((f for f in s["features"] if f["id"] == obj["id"]), None)
         if not prior:
@@ -253,7 +285,9 @@ def render(s):
         if "defaults" in f:
             parts_f.append("- Defaults: " + f["defaults"])
         parts_f.append(f"- Screenshot: [evidence]({slug}/{f['screenshot']})")
-        if f.get("depth") == "partial":
+        for n, frame in enumerate(f.get("flow", []), 1):
+            parts_f.append(f"- Frame {n}: [{frame['stage']}]({slug}/{frame['shot']}) {frame['caption']}")
+        if f.get("depth") == "partial" or not flow_complete(f.get("flow", [])):
             parts_f.append("- Depth: Not fully seen.")
             sections["Not reached"].append(f"- {f['id']} {f['name']} — not fully seen.")
         sections["Features"].append("\n".join(parts_f) + "\n")
@@ -338,9 +372,22 @@ def validate(path, doc=None):
         if not shot or not shot[1].startswith(slug + "/"):
             raise Error(f"{slug}/{ident}: missing app screenshot.")
         check_image(screenshot_path(path.parent.parent, slug, shot[1][len(slug)+1:]))
+        frames = []
+        for line in block.splitlines():
+            if not line.startswith("- Frame "):
+                continue
+            m = re.fullmatch(r"- Frame (\d+): \[([a-z]+)\]\(([^)]+)\) (.+)", line)
+            if not m or int(m[1]) != len(frames)+1 or not m[3].startswith(slug+"/"):
+                raise Error(f"{slug}/{ident}: invalid evidence sequence.")
+            frames.append(dict(stage=m[2], shot=m[3][len(slug)+1:], caption=m[4]))
+        frames = flow_frames(path.parent.parent, slug, frames)
+        if frames and slug + "/" + frames[0]["shot"] != shot[1]:
+            raise Error(f"{slug}/{ident}: first frame must be the feature screenshot.")
+        if not flow_complete(frames):
+            fields["Depth"] = "Incomplete flow evidence."
         seen.add(ident)
         features.append(dict(ref=slug+"/"+ident, app=slug, title=title[1], name=name.strip(),
-                             details=fields, shot="apps/"+shot[1], note=fields["Steps"], states=fields["States"],
+                             flow=frames, details=fields, shot="apps/"+shot[1], note=fields["Steps"], states=fields["States"],
                              elements=fields["Elements"], access=fields["Access"],defaults=fields.get("Defaults",MISSING)))
     return features
 

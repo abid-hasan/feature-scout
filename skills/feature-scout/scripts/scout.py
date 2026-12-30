@@ -599,7 +599,10 @@ def execute(a):
                 if s["phase"] == "active":
                     if not s["features"] and (not a.partial or a.reason == "Breadth pass ended."):
                         raise Error("No observed feature. If blocked, use finish --partial --reason with the specific obstacle.")
-                    partial = a.partial or not s["features"] or (not s["deep"] and set(rp.AREAS) != set(s["covered"]))
+                    partial = (a.partial or not s["features"]
+                               or any(f.get("depth") == "partial" or not rp.flow_complete(f.get("flow", []))
+                                      for f in s["features"])
+                               or (not s["deep"] and set(rp.AREAS) != set(s["covered"])))
                     rp.end(s, "partial" if partial else "finished", a.reason)
                 rp.save(out, s)
                 rp.validate(out / "apps" / (slug + ".md"))
